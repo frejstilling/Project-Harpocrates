@@ -1,0 +1,127 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>System Encrypted - Access Restricted</title>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/crypto-js/4.1.1/crypto-js.min.js"></script>
+    <style>
+        body {
+            background-color: #0d0d0d;
+            color: #00ff41;
+            font-family: 'Courier New', Courier, monospace;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+            margin: 0;
+            overflow-x: hidden;
+        }
+
+        #auth-status {
+            text-align: center;
+            border: 1px solid #00ff41;
+            padding: 40px;
+            box-shadow: 0 0 15px rgba(0, 255, 65, 0.2);
+            background: rgba(0, 0, 0, 0.9);
+            max-width: 500px;
+            margin: auto;
+        }
+
+        .loader {
+            margin: 20px 0;
+            display: inline-block;
+            width: 50px;
+            height: 50px;
+            border: 3px solid rgba(0,255,65,.3);
+            border-radius: 50%;
+            border-top-color: #00ff41;
+            animation: spin 1s ease-in-out infinite;
+        }
+
+        @keyframes spin { to { transform: rotate(360deg); } }
+
+        #cv-target {
+            display: block;
+            width: 100%;
+            color: white;
+        }
+
+        .hidden { display: none; }
+    </style>
+</head>
+<body>
+
+    <div id="auth-status">
+        <h2>SECURE DATA PORTAL</h2>
+        <div id="msg">INITIALIZING HANDSHAKE...</div>
+        <div class="loader" id="spinner"></div>
+        <p style="font-size: 0.8rem; color: #666;">AES-256 BIT ENCRYPTION DETECTED</p>
+    </div>
+
+    <div id="cv-target"></div>
+
+    <script>
+        const encryptedBlob = "PLACE_HOLDER";
+        const hash = window.location.hash.substring(1);
+        const params = new URLSearchParams(hash);
+        const psk = params.get('key');
+
+        setTimeout(() => {
+            if (!psk) {
+                document.getElementById('spinner').classList.add('hidden');
+                document.getElementById('msg').innerHTML = "<span style='color: #ff3e3e;'>ERROR: 403 FORBIDDEN.<br>NO ACCESS KEY PROVIDED.</span>";
+                return;
+            }
+
+            try {
+                const rawData = CryptoJS.enc.Base64.parse(encryptedBlob);
+                // separate salt from ciphertext
+                const salt = CryptoJS.lib.WordArray.create(rawData.words.slice(2, 6), 16);
+                const ciphertext = CryptoJS.lib.WordArray.create(rawData.words.slice(6), rawData.sigBytes - 24);
+                // hash config used to encrypt data 
+                const keyCfg = {
+                    keySize: 12,
+                    iterations: 100000,
+                    hasher: CryptoJS.algo.SHA256const derivedParams = CryptoJS.PBKDF2(psk, salt, keyCfg);
+                };
+                // Derivation of the initialization vector+AES-key using the PSK and salt
+                const derivedParams = CryptoJS.PBKDF2(psk, salt, keyCfg);
+                // Extracting the initialization vector and AES key
+                const key = CryptoJS.lib.WordArray.create(derivedParams.words.slice(0, 8), 32);
+                const iv = CryptoJS.lib.WordArray.create(derivedParams.words.slice(8, 12), 16);
+                // Decryption of the ciphertext/html code using the IV and AES-key
+                const decrypted = CryptoJS.AES.decrypt(
+                    { ciphertext: ciphertext },
+                    key, 
+                    { iv: iv }
+                );
+
+                const htmlResult = decrypted.toString(CryptoJS.enc.Utf8);
+                
+                if (htmlResult && htmlResult.length > 0) {
+                    
+                    document.getElementById('auth-status').style.display = 'none';
+                    
+                    document.getElementById('cv-target').innerHTML = htmlResult;
+                    
+                    document.title = "Key verified";
+                    
+                    window.history.replaceState(null, null, window.location.pathname);
+                    
+                    document.body.style.backgroundColor = "#0d0d0d";
+                    document.body.style.color = "#00ff41";
+                    document.body.style.display = "block"; 
+                } else {
+                    throw new Error("Invalid Key");
+                }
+            } catch (e) {
+                
+                document.getElementById('spinner').classList.add('hidden');
+                document.getElementById('msg').innerHTML = "<span style='color: #ff3e3e;'>CRITICAL ERROR: DECRYPTION FAILED.<br>INVALID PSK DETECTED.</span>";
+            }
+        }, 1500);
+    </script>
+</body>
+</html>
